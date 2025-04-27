@@ -180,11 +180,31 @@ gameLoop state = do
   putStr "> "
   hFlush stdout
   command <- getLine
-  let (newState, output) = handleCommand command state
-  putStrLn output
-  if output == "Goodbye!"
-    then return ()
-    else gameLoop newState
+  case words command of
+    ["ask", personStr] ->
+      case reads personStr of
+        [(person, "")] ->
+          let peopleHere = Map.findWithDefault [] (currentRoom state) peopleInRoom
+          in if person `elem` peopleHere
+             then case Map.lookup person dialogues of
+                    Just qaList -> do
+                      askQuestions qaList
+                      gameLoop state
+                    Nothing -> do
+                      putStrLn "You don't have questions to ask."
+                      gameLoop state
+             else do
+               putStrLn "There is no such person here."
+               gameLoop state
+        _ -> do
+          putStrLn "Unknown person."
+          gameLoop state
+    _ -> do
+      let (newState, output) = handleCommand command state
+      putStrLn output
+      if output == "Goodbye!"
+        then return ()
+        else gameLoop newState
 
 
 handleCommand :: String -> GameState -> (GameState, String)
@@ -208,8 +228,13 @@ handleCommand input state =
     ["ask", personStr] ->
       case reads personStr of
         [(person, "")] ->
-          let message = askPerson (currentRoom state) person
-          in (state, message)
+          let peopleHere = Map.findWithDefault [] (currentRoom state) peopleInRoom
+          in if person `elem` peopleHere
+             then case Map.lookup person dialogues of
+                    Just qaList -> 
+                      (state, "Starting dialogue...")
+                    Nothing -> (state, "You don't have questions to ask.")
+             else (state, "There is no such person here.")
         _ -> (state, "Unknown person.")
 
     ["quit"] -> (state, "Goodbye!")
