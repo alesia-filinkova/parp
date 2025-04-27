@@ -106,7 +106,7 @@ askQuestions qaList = do
     [(n, "")] | n >= 1 && n <= length qaList -> do
       let (_, answer) = qaList !! (n - 1)
       putStrLn ("\nAnswer: " ++ answer)
-      let qaList' = take (n-1) qaList ++ drop n qaList -- Убираем заданный вопрос
+      let qaList' = take (n-1) qaList ++ drop n qaList
       askQuestions qaList'
     _ -> do
       putStrLn "Invalid choice."
@@ -123,7 +123,7 @@ main = do
   gameLoop Lobby
 
 gameLoop :: GameState -> IO ()
-gameLoop currentRoom = forever $ do
+gameLoop currentRoom = do
   putStrLn $ "\nYou are in: " ++ show currentRoom
   putStrLn $ roomDescription currentRoom
   let people = Map.findWithDefault [] currentRoom peopleInRoom
@@ -132,30 +132,36 @@ gameLoop currentRoom = forever $ do
   putStr "> "
   hFlush stdout
   command <- getLine
-  handleCommand command currentRoom
+  (continue, nextRoom) <- handleCommand command currentRoom
+  if continue
+    then gameLoop nextRoom
+    else putStrLn "Goodbye!"
 
-handleCommand :: String -> GameState -> IO ()
+handleCommand :: String -> GameState -> IO (Bool, GameState)
 handleCommand input currentRoom =
   case words input of
     ["move", roomStr] ->
       case reads roomStr of
         [(room, "")] ->
           if room `elem` Map.findWithDefault [] currentRoom neighbors
-            then gameLoop room
+            then do
+              return (True, room)
             else do
               putStrLn "You can't go there from here."
-              gameLoop currentRoom
+              return (True, currentRoom)
         _ -> do
           putStrLn "Unknown room."
-          gameLoop currentRoom
+          return (True, currentRoom)
     ["ask", personStr] ->
       case reads personStr of
         [(person, "")] -> do
           askPerson currentRoom person
-          gameLoop currentRoom
+          return (True, currentRoom)
         _ -> do
           putStrLn "Unknown person."
-          gameLoop currentRoom
+          return (True, currentRoom)
+    ["quit"] -> do
+      return (False, currentRoom)
     _ -> do
-      putStrLn "Unknown command. Use: move <RoomName>"
-      gameLoop currentRoom
+      putStrLn "Unknown command. Use: move <RoomName> or ask <PersonName> or quit."
+      return (True, currentRoom)
