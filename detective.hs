@@ -20,6 +20,15 @@ data Room
 data Person = Wilson | Livingston | Eleanor
   deriving (Eq, Ord, Show, Read)
 
+data GameState = GameState
+  { currentRoom    :: Room
+  , foundHints     :: [String]
+  , foundKeys      :: [String]
+  , foundClues     :: [String]
+  , solvedPuzzles  :: [Room]
+  }
+  deriving (Show)
+
 neighbors :: Map Room [Room]
 neighbors =
   Map.fromList
@@ -27,6 +36,40 @@ neighbors =
       (Hallway, [Lobby, Room101, Room102, Room103, Room104, AdministratorRoom, Office]),
       (Office, [Hallway, Basement])
     ]
+
+hints :: Map Room [String]
+hints = Map.fromList
+  [ (Lobby, ["There's an inscription on the wall: \"The left path is the path to truth.\""])
+  , (Room103, ["Note: \"The rhythm of the waves: up, down, up.\""])
+  , (Hallway, ["Note: The colors written on it are red, blue, green."])
+  , (Room101, ["Documents about the completed transaction."])
+  , (Office, ["There is a painting with the date 1937.", "A note about money in the basement.", "A torn note about checking the basement."])
+  ]
+
+keys :: Map Room [String]
+keys = Map.fromList
+  [ (Office, ["small_key hidden behind books"])
+  , (Room102, ["old_key in the corner"])
+  , (Hallway, ["room_key on the floor"])
+  ]
+
+
+clues :: Map Room [String]
+clues = Map.fromList
+  [ (AdministratorRoom, ["A cabinet full of money and hotel documents."])
+  , (Room101, ["A bloody handkerchief found under the bed."])
+  , (Basement, ["Blackwood's body with a bullet next to a gun."])
+  , (Office, ["Livingston's business card in a drawer."])
+  ]
+
+puzzles :: Map Room String
+puzzles = Map.fromList
+  [ (Office, "Bookshelf puzzle to move books.")
+  , (AdministratorRoom, "Three levers puzzle.")
+  , (Room101, "Paintings arrangement puzzle.")
+  , (Basement, "Safe with code 1937.")
+  ]
+
 
 roomDescription :: Room -> String
 roomDescription Lobby = "You are in the lobby of an old hotel. Dusty carpets and the smell of dampness create an oppressive atmosphere."
@@ -81,16 +124,15 @@ dialogues = Map.fromList
     )
   ]
 
-askPerson :: Room -> Person -> IO ()
-askPerson currentRoom person = do
-  let peopleHere = Map.findWithDefault [] currentRoom peopleInRoom
-  if person `elem` peopleHere
-    then case Map.lookup person dialogues of
-      Just qaList -> do
-        putStrLn $ "\nTalking to " ++ show person ++ "..."
-        askQuestions qaList
-      Nothing -> putStrLn "This person doesn't want to talk."
-    else putStrLn "There is no such person here."
+askPerson :: Room -> Person -> String
+askPerson room person =
+  let peopleHere = Map.findWithDefault [] room peopleInRoom
+  in if person `elem` peopleHere
+       then case Map.lookup person dialogues of
+              Just qs -> "You can ask:\n" ++ unlines (zipWith (\i (q, _) -> show i ++ ". " ++ q) [1..] qs)
+              Nothing -> "This person doesn't want to talk."
+       else "There is no such person here."
+
 
 askQuestions :: [(Question, Answer)] -> IO ()
 askQuestions [] = putStrLn "No more questions."
@@ -113,55 +155,94 @@ askQuestions qaList = do
       askQuestions qaList
 
 
+describePeople :: Room -> String
+describePeople room =
+  let people = Map.findWithDefault [] room peopleInRoom
+  in unlines (map describePerson people)
 
-
-type GameState = Room
 
 main :: IO ()
 main = do
   putStrLn "Welcome to the Blackwood Hotel!"
-  gameLoop Lobby
+  gameLoop initialState
+
+initialState :: GameState
+initialState = GameState
+  { currentRoom = Lobby
+  , foundHints = []
+  , foundKeys = []
+  , foundClues = []
+  , solvedPuzzles = []
+  }
 
 gameLoop :: GameState -> IO ()
-gameLoop currentRoom = do
-  putStrLn $ "\nYou are in: " ++ show currentRoom
-  putStrLn $ roomDescription currentRoom
-  let people = Map.findWithDefault [] currentRoom peopleInRoom
-  mapM_ (putStrLn . describePerson) people
-  putStrLn $ "From here you can go to: " ++ show (Map.findWithDefault [] currentRoom neighbors)
+gameLoop state = do
   putStr "> "
   hFlush stdout
   command <- getLine
-  (continue, nextRoom) <- handleCommand command currentRoom
-  if continue
-    then gameLoop nextRoom
-    else putStrLn "Goodbye!"
+  let (newState, output) = handleCommand command state
+  putStrLn output
+  if output == "Goodbye!"
+    then return ()
+    else gameLoop newState
 
-handleCommand :: String -> GameState -> IO (Bool, GameState)
-handleCommand input currentRoom =
+
+handleCommand :: String -> GameState -> (GameState, String)
+handleCommand input state =
   case words input of
     ["move", roomStr] ->
       case reads roomStr of
         [(room, "")] ->
-          if room `elem` Map.findWithDefault [] currentRoom neighbors
-            then do
-              return (True, room)
-            else do
-              putStrLn "You can't go there from here."
-              return (True, currentRoom)
-        _ -> do
-          putStrLn "Unknown room."
-          return (True, currentRoom)
+          if room `elem` Map.findWithDefault [] (currentRoom state) neighbors
+          then let newState = state { currentRoom = room }
+                   desc = "\nYou are in: " ++ show (currentRoom newState) ++ "\n"
+                       ++ roomDescription (currentRoom newState) ++ "\n"
+                       ++ describePeople (currentRoom newState) ++ "\n"
+                       ++ "From here you can go to: " ++ show (Map.findWithDefault [] (currentRoom newState) neighbors)
+               in (newState, desc)
+          else (state, "You can't go there from here.")
+        _ -> (state, "Unknown room.")
+
+    ["search"] -> search state
+
     ["ask", personStr] ->
       case reads personStr of
-        [(person, "")] -> do
-          askPerson currentRoom person
-          return (True, currentRoom)
-        _ -> do
-          putStrLn "Unknown person."
-          return (True, currentRoom)
-    ["quit"] -> do
-      return (False, currentRoom)
-    _ -> do
-      putStrLn "Unknown command. Use: move <RoomName> or ask <PersonName> or quit."
-      return (True, currentRoom)
+        [(person, "")] ->
+          let message = askPerson (currentRoom state) person
+          in (state, message)
+        _ -> (state, "Unknown person.")
+
+    ["quit"] -> (state, "Goodbye!")
+
+    _ -> (state, "Unknown command. Use: move <RoomName>, search, ask <PersonName> or quit")
+
+search :: GameState -> (GameState, String)
+search state =
+  let room = currentRoom state
+      hintsInRoom = Map.findWithDefault [] room hints
+      keysInRoom = Map.findWithDefault [] room keys
+      cluesInRoom = Map.findWithDefault [] room clues
+      puzzleInRoom = Map.lookup room puzzles
+
+      newHints = filter (`notElem` foundHints state) hintsInRoom
+      newKeys = filter (`notElem` foundKeys state) keysInRoom
+      newClues = filter (`notElem` foundClues state) cluesInRoom
+      newPuzzle = case puzzleInRoom of
+                    Just p -> if room `elem` solvedPuzzles state then Nothing else Just p
+                    Nothing -> Nothing
+
+      message = if null newHints && null newKeys && null newClues && newPuzzle == Nothing
+                then "There's nothing else interesting here."
+                else unlines $
+                  map ("Hint: " ++) newHints ++
+                  map ("You found a key: " ++) newKeys ++
+                  map ("You found a clue: " ++) newClues ++
+                  maybe [] (\p -> ["You discovered a puzzle: " ++ p]) newPuzzle
+
+      newState = state
+        { foundHints = foundHints state ++ newHints
+        , foundKeys  = foundKeys state ++ newKeys
+        , foundClues = foundClues state ++ newClues
+        , solvedPuzzles = maybe (solvedPuzzles state) (\_ -> solvedPuzzles state ++ [room]) newPuzzle
+        }
+  in (newState, message)
