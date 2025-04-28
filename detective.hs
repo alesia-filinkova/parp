@@ -33,15 +33,21 @@ neighbors :: Map Room [Room]
 neighbors =
   Map.fromList
     [ (Lobby, [Hallway]),
+      (Room101, [Hallway]),
+      (Room102, [Hallway]),
+      (Room103, [Hallway]),
+      (Room104, [Hallway]),
+      (AdministratorRoom, [Hallway]),
       (Hallway, [Lobby, Room101, Room102, Room103, Room104, AdministratorRoom, Office]),
-      (Office, [Hallway, Basement])
+      (Office, [Hallway, Basement]),
+      (Basement, [Office])
     ]
 
 hints :: Map Room [String]
 hints = Map.fromList
   [ (Lobby, ["There's an inscription on the wall: \"The left path is the path to truth.\""])
-  , (Room103, ["Note: \"The rhythm of the waves: up, down, up.\""])
-  , (Hallway, ["Note: The colors written on it are red, blue, green."])
+  , (Room103, ["Note: \"The rhythm of the waves: up_down_up.\""])
+  , (Hallway, ["Note: The colors written on it are red_blue_green."])
   , (Room101, ["Documents about the completed transaction."])
   , (Office, ["There is a painting with the date 1937.", "A note about money in the basement.", "A torn note about checking the basement."])
   ]
@@ -62,12 +68,12 @@ clues = Map.fromList
   , (Office, ["Livingston's business card in a drawer."])
   ]
 
-puzzles :: Map Room String
+puzzles :: Map Room (String, String)
 puzzles = Map.fromList
-  [ (Office, "Bookshelf puzzle to move books.")
-  , (AdministratorRoom, "Three levers puzzle.")
-  , (Room101, "Paintings arrangement puzzle.")
-  , (Basement, "Safe with code 1937.")
+  [ (Office, ("Bookshelf puzzle to move books.", "left"))
+  , (AdministratorRoom, ("Three levers puzzle.", "up_down_up"))
+  , (Room101, ("Paintings arrangement puzzle.", "red_blue_green"))
+  , (Basement, ("Safe with code 1937.", "1937"))
   ]
 
 
@@ -224,6 +230,7 @@ handleCommand input state =
         _ -> (state, "Unknown room.")
 
     ["search"] -> search state
+    ["solve", attempt] -> solve attempt state
 
     ["ask", personStr] ->
       case reads personStr of
@@ -231,7 +238,7 @@ handleCommand input state =
           let peopleHere = Map.findWithDefault [] (currentRoom state) peopleInRoom
           in if person `elem` peopleHere
              then case Map.lookup person dialogues of
-                    Just qaList -> 
+                    Just qaList ->
                       (state, "Starting dialogue...")
                     Nothing -> (state, "You don't have questions to ask.")
              else (state, "There is no such person here.")
@@ -246,14 +253,16 @@ search state =
   let room = currentRoom state
       hintsInRoom = Map.findWithDefault [] room hints
       keysInRoom = Map.findWithDefault [] room keys
-      cluesInRoom = Map.findWithDefault [] room clues
+      allCluesInRoom = Map.findWithDefault [] room clues
       puzzleInRoom = Map.lookup room puzzles
+
+      cluesInRoom = if room `elem` solvedPuzzles state then allCluesInRoom else []
 
       newHints = filter (`notElem` foundHints state) hintsInRoom
       newKeys = filter (`notElem` foundKeys state) keysInRoom
       newClues = filter (`notElem` foundClues state) cluesInRoom
       newPuzzle = case puzzleInRoom of
-                    Just p -> if room `elem` solvedPuzzles state then Nothing else Just p
+                    Just (desc, _) -> if room `elem` solvedPuzzles state then Nothing else Just desc
                     Nothing -> Nothing
 
       message = if null newHints && null newKeys && null newClues && newPuzzle == Nothing
@@ -262,12 +271,27 @@ search state =
                   map ("Hint: " ++) newHints ++
                   map ("You found a key: " ++) newKeys ++
                   map ("You found a clue: " ++) newClues ++
-                  maybe [] (\p -> ["You discovered a puzzle: " ++ p]) newPuzzle
+                  maybe [] (\desc -> ["You discovered a puzzle: " ++ desc]) newPuzzle
 
       newState = state
         { foundHints = foundHints state ++ newHints
         , foundKeys  = foundKeys state ++ newKeys
         , foundClues = foundClues state ++ newClues
-        , solvedPuzzles = maybe (solvedPuzzles state) (\_ -> solvedPuzzles state ++ [room]) newPuzzle
         }
   in (newState, message)
+
+
+
+
+solve :: String -> GameState -> (GameState, String)
+solve attempt state =
+  let room = currentRoom state
+  in case Map.lookup room puzzles of
+       Just (_, correctAnswer) ->
+         if attempt == correctAnswer && room `notElem` solvedPuzzles state
+         then
+           let newState = state { solvedPuzzles = room : solvedPuzzles state }
+           in (newState, "You solved the riddle! Now you can look for clues.")
+         else
+           (state, "Wrong answer. Try again.")
+       Nothing -> (state, "There is no puzzle to solve here.")
