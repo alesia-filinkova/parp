@@ -231,6 +231,7 @@ handleCommand input state =
 
     ["search"] -> search state
     ["solve", attempt] -> solve attempt state
+    ["current", "location"] -> currentLocation state
 
     ["ask", personStr] ->
       case reads personStr of
@@ -295,3 +296,18 @@ solve attempt state =
          else
            (state, "Wrong answer. Try again.")
        Nothing -> (state, "There is no puzzle to solve here.")
+
+
+currentLocation :: GameState -> (GameState, String)
+currentLocation state =
+  let room = currentRoom state
+      exits = Map.findWithDefault [] room neighbors
+      people = Map.findWithDefault [] room peopleInRoom
+      peopleDesc = if null people 
+                   then "" 
+                   else "\nPeople here:\n" ++ unlines (map describePerson people)
+  in (state, 
+      "Current location: " ++ show room ++ "\n" ++
+      roomDescription room ++ "\n" ++
+      peopleDesc ++
+      "\nExits: " ++ show exits)
