@@ -21,11 +21,11 @@ data Person = Wilson | Livingston | Eleanor
   deriving (Eq, Ord, Show, Read)
 
 data GameState = GameState
-  { currentRoom    :: Room
-  , foundHints     :: [String]
-  , foundKeys      :: [String]
-  , foundClues     :: [String]
-  , solvedPuzzles  :: [Room]
+  { currentRoom :: Room,
+    foundHints :: [String],
+    foundKeys :: [String],
+    foundClues :: [String],
+    solvedPuzzles :: [Room]
   }
   deriving (Show)
 
@@ -44,38 +44,40 @@ neighbors =
     ]
 
 hints :: Map Room [String]
-hints = Map.fromList
-  [ (Lobby, ["There's an inscription on the wall: \"The left path is the path to truth.\""])
-  , (Room103, ["Note: \"The rhythm of the waves: up_down_up.\""])
-  , (Hallway, ["Note: The colors written on it are red_blue_green."])
-  , (Room101, ["Documents about the completed transaction."])
-  , (Office, ["There is a painting with the date 1937.", "A note about money in the basement.", "A torn note about checking the basement."])
-  ]
+hints =
+  Map.fromList
+    [ (Lobby, ["There's an inscription on the wall: \"The left path is the path to truth.\""]),
+      (Room103, ["Note: \"The rhythm of the waves: up_down_up.\""]),
+      (Hallway, ["Note: The colors written on it are red_blue_green."]),
+      (Room101, ["Documents about the completed transaction."]),
+      (Office, ["There is a painting with the date 1937.", "A note about money in the basement.", "A torn note about checking the basement."])
+    ]
 
 keys :: Map Room [String]
-keys = Map.fromList
-  [ (Office, ["small_key hidden behind books"])
-  , (Room102, ["old_key in the corner"])
-  , (Hallway, ["room_key on the floor"])
-  ]
-
+keys =
+  Map.fromList
+    [ (Office, ["small_key hidden behind books"]),
+      (Room102, ["old_key in the corner"]),
+      (Hallway, ["room_key on the floor"])
+    ]
 
 clues :: Map Room [String]
-clues = Map.fromList
-  [ (AdministratorRoom, ["A cabinet full of money and hotel documents."])
-  , (Room101, ["A bloody handkerchief found under the bed."])
-  , (Basement, ["Blackwood's body with a bullet next to a gun."])
-  , (Office, ["Livingston's business card in a drawer."])
-  ]
+clues =
+  Map.fromList
+    [ (AdministratorRoom, ["A cabinet full of money and hotel documents."]),
+      (Room101, ["A bloody handkerchief found under the bed."]),
+      (Basement, ["Blackwood's body with a bullet next to a gun."]),
+      (Office, ["Livingston's business card in a drawer."])
+    ]
 
 puzzles :: Map Room (String, String)
-puzzles = Map.fromList
-  [ (Office, ("Bookshelf puzzle to move books.", "left"))
-  , (AdministratorRoom, ("Three levers puzzle.", "up_down_up"))
-  , (Room101, ("Paintings arrangement puzzle.", "red_blue_green"))
-  , (Basement, ("Safe with code 1937.", "1937"))
-  ]
-
+puzzles =
+  Map.fromList
+    [ (Office, ("Bookshelf puzzle to move books.", "left")),
+      (AdministratorRoom, ("Three levers puzzle.", "up_down_up")),
+      (Room101, ("Paintings arrangement puzzle.", "red_blue_green")),
+      (Basement, ("Safe with code 1937.", "1937"))
+    ]
 
 roomDescription :: Room -> String
 roomDescription Lobby = "You are in the lobby of an old hotel. Dusty carpets and the smell of dampness create an oppressive atmosphere."
@@ -102,49 +104,50 @@ describePerson Livingston = "This is Richard Livingston, an influential financie
 describePerson Eleanor = "You meet Eleanor Price, the one who called you to investigate Blackwood's disappearance. She looks worried."
 
 type Question = String
+
 type Answer = String
 
 dialogues :: Map Person [(Question, Answer)]
-dialogues = Map.fromList
-  [ (Wilson,
-      [ ("Where were you the day Blackwood went missing?", "I was here at the hotel all evening.")
-      , ("Did you see anyone that evening?", "Yes, Livingston passed by at about nine o'clock in the evening. He must have been returning to his room. He lives in room 101.")
-      , ("Are you sure it was Livingston?", "Yes, there was another man staying that day. He stayed in room 104, which is opposite to my room just by the entrance to the corridor. He was much taller and fatter than Livingston. There's no way I'd confuse them.")
-      , ("So where is this man now?", "He checked out and left the next day as soon as the rain stopped. He said he was heading to a neighboring town. It started pouring again right after he left though. I assume he didn't make it and had to stay another night elsewhere.")
-      , ("What was your relationship with Blackwood?", "I... just worked for him. There's nothing more I can say.")
-      ]
-    )
-  , (Livingston,
-      [ ("Where were you the day Blackwood went missing?", "I was not at the hotel. I had meetings to attend in another city.")
-      , ("Did you know Blackwood?", "Of course, he was my business partner at one time, but it wasn't anything serious. Just a couple deals here and there.")
-      , ("The administrator says he saw you around nine in the evening.", "What? He's surely mistaken. I assume he confused me with someone else.")
-      , ("What is your relationship with Wilson?", "Nothing more than cordial. We crossed paths a couple of times when I stayed here and exchanged a couple of words. Don't really know the man to be honest.")
-      ]
-    )
-  , (Eleanor,
-      [ ("Did you know Blackwood well?", "Of course! We met when we were just kids. Years ago, when he inherited this hotel from his grandparents, he asked me to help him run it. That's why I'm here.")
-      , ("Where were you the day Blackwood went missing?", "Two days before it happened, my mother got very sick. She lives alone in another city so I had to be there quick. Nonetheless, he called me right before his mysterious disappearance. He wanted to tell me something very important. He seemed distressed. Unfortunately, our call got cut off for an unknown reason. I tried calling him back several times, but his number kept going straight to voicemail.")
-      , ("Do you know where his papers or notes might be?", "Well, he has a big safe in the basement. I guess that's where he stored all his important documents.")
-      , ("Who else could have known about this safe?", "I don’t know... I'm pretty sure he never shared this with anybody. He would have to have incredible trust in you to tell you that. I'm not even fully sure what might be hiding there.")
-      ]
-    )
-  ]
+dialogues =
+  Map.fromList
+    [ ( Wilson,
+        [ ("Where were you the day Blackwood went missing?", "I was here at the hotel all evening."),
+          ("Did you see anyone that evening?", "Yes, Livingston passed by at about nine o'clock in the evening. He must have been returning to his room. He lives in room 101."),
+          ("Are you sure it was Livingston?", "Yes, there was another man staying that day. He stayed in room 104, which is opposite to my room just by the entrance to the corridor. He was much taller and fatter than Livingston. There's no way I'd confuse them."),
+          ("So where is this man now?", "He checked out and left the next day as soon as the rain stopped. He said he was heading to a neighboring town. It started pouring again right after he left though. I assume he didn't make it and had to stay another night elsewhere."),
+          ("What was your relationship with Blackwood?", "I... just worked for him. There's nothing more I can say.")
+        ]
+      ),
+      ( Livingston,
+        [ ("Where were you the day Blackwood went missing?", "I was not at the hotel. I had meetings to attend in another city."),
+          ("Did you know Blackwood?", "Of course, he was my business partner at one time, but it wasn't anything serious. Just a couple deals here and there."),
+          ("The administrator says he saw you around nine in the evening.", "What? He's surely mistaken. I assume he confused me with someone else."),
+          ("What is your relationship with Wilson?", "Nothing more than cordial. We crossed paths a couple of times when I stayed here and exchanged a couple of words. Don't really know the man to be honest.")
+        ]
+      ),
+      ( Eleanor,
+        [ ("Did you know Blackwood well?", "Of course! We met when we were just kids. Years ago, when he inherited this hotel from his grandparents, he asked me to help him run it. That's why I'm here."),
+          ("Where were you the day Blackwood went missing?", "Two days before it happened, my mother got very sick. She lives alone in another city so I had to be there quick. Nonetheless, he called me right before his mysterious disappearance. He wanted to tell me something very important. He seemed distressed. Unfortunately, our call got cut off for an unknown reason. I tried calling him back several times, but his number kept going straight to voicemail."),
+          ("Do you know where his papers or notes might be?", "Well, he has a big safe in the basement. I guess that's where he stored all his important documents."),
+          ("Who else could have known about this safe?", "I don’t know... I'm pretty sure he never shared this with anybody. He would have to have incredible trust in you to tell you that. I'm not even fully sure what might be hiding there.")
+        ]
+      )
+    ]
 
 askPerson :: Room -> Person -> String
 askPerson room person =
   let peopleHere = Map.findWithDefault [] room peopleInRoom
-  in if person `elem` peopleHere
-       then case Map.lookup person dialogues of
-              Just qs -> "You can ask:\n" ++ unlines (zipWith (\i (q, _) -> show i ++ ". " ++ q) [1..] qs)
-              Nothing -> "This person doesn't want to talk."
-       else "There is no such person here."
-
+   in if person `elem` peopleHere
+        then case Map.lookup person dialogues of
+          Just qs -> "You can ask:\n" ++ unlines (zipWith (\i (q, _) -> show i ++ ". " ++ q) [1 ..] qs)
+          Nothing -> "This person doesn't want to talk."
+        else "There is no such person here."
 
 askQuestions :: [(Question, Answer)] -> IO ()
 askQuestions [] = putStrLn "No more questions."
 askQuestions qaList = do
   putStrLn "\nAvailable questions:"
-  mapM_ (\(i, (q, _)) -> putStrLn $ show i ++ ". " ++ q) (zip [1..] qaList)
+  mapM_ (\(i, (q, _)) -> putStrLn $ show i ++ ". " ++ q) (zip [1 ..] qaList)
   putStrLn "Enter the number of the question you want to ask (or 0 to stop):"
   putStr "> "
   hFlush stdout
@@ -154,32 +157,32 @@ askQuestions qaList = do
     [(n, "")] | n >= 1 && n <= length qaList -> do
       let (_, answer) = qaList !! (n - 1)
       putStrLn ("\nAnswer: " ++ answer)
-      let qaList' = take (n-1) qaList ++ drop n qaList
+      let qaList' = take (n - 1) qaList ++ drop n qaList
       askQuestions qaList'
     _ -> do
       putStrLn "Invalid choice."
       askQuestions qaList
 
-
 describePeople :: Room -> String
 describePeople room =
   let people = Map.findWithDefault [] room peopleInRoom
-  in unlines (map describePerson people)
-
+   in unlines (map describePerson people)
 
 main :: IO ()
 main = do
   putStrLn "Welcome to the Blackwood Hotel!"
+  putStrLn "Type 'help' for list of available commands."
   gameLoop initialState
 
 initialState :: GameState
-initialState = GameState
-  { currentRoom = Lobby
-  , foundHints = []
-  , foundKeys = []
-  , foundClues = []
-  , solvedPuzzles = []
-  }
+initialState =
+  GameState
+    { currentRoom = Lobby,
+      foundHints = [],
+      foundKeys = [],
+      foundClues = [],
+      solvedPuzzles = []
+    }
 
 gameLoop :: GameState -> IO ()
 gameLoop state = do
@@ -191,17 +194,17 @@ gameLoop state = do
       case reads personStr of
         [(person, "")] ->
           let peopleHere = Map.findWithDefault [] (currentRoom state) peopleInRoom
-          in if person `elem` peopleHere
-             then case Map.lookup person dialogues of
-                    Just qaList -> do
-                      askQuestions qaList
-                      gameLoop state
-                    Nothing -> do
-                      putStrLn "You don't have questions to ask."
-                      gameLoop state
-             else do
-               putStrLn "There is no such person here."
-               gameLoop state
+           in if person `elem` peopleHere
+                then case Map.lookup person dialogues of
+                  Just qaList -> do
+                    askQuestions qaList
+                    gameLoop state
+                  Nothing -> do
+                    putStrLn "You don't have questions to ask."
+                    gameLoop state
+                else do
+                  putStrLn "There is no such person here."
+                  gameLoop state
         _ -> do
           putStrLn "Unknown person."
           gameLoop state
@@ -212,7 +215,6 @@ gameLoop state = do
         then return ()
         else gameLoop newState
 
-
 handleCommand :: String -> GameState -> (GameState, String)
 handleCommand input state =
   case words input of
@@ -220,33 +222,37 @@ handleCommand input state =
       case reads roomStr of
         [(room, "")] ->
           if room `elem` Map.findWithDefault [] (currentRoom state) neighbors
-          then let newState = state { currentRoom = room }
-                   desc = "\nYou are in: " ++ show (currentRoom newState) ++ "\n"
-                       ++ roomDescription (currentRoom newState) ++ "\n"
-                       ++ describePeople (currentRoom newState) ++ "\n"
-                       ++ "From here you can go to: " ++ show (Map.findWithDefault [] (currentRoom newState) neighbors)
+            then
+              let newState = state {currentRoom = room}
+                  desc =
+                    "\nYou are in: "
+                      ++ show (currentRoom newState)
+                      ++ "\n"
+                      ++ roomDescription (currentRoom newState)
+                      ++ "\n"
+                      ++ describePeople (currentRoom newState)
+                      ++ "\n"
+                      ++ "From here you can go to: "
+                      ++ show (Map.findWithDefault [] (currentRoom newState) neighbors)
                in (newState, desc)
-          else (state, "You can't go there from here.")
+            else (state, "You can't go there from here.")
         _ -> (state, "Unknown room.")
-
     ["search"] -> search state
     ["solve", attempt] -> solve attempt state
     ["current", "location"] -> currentLocation state
-
     ["ask", personStr] ->
       case reads personStr of
         [(person, "")] ->
           let peopleHere = Map.findWithDefault [] (currentRoom state) peopleInRoom
-          in if person `elem` peopleHere
-             then case Map.lookup person dialogues of
-                    Just qaList ->
-                      (state, "Starting dialogue...")
-                    Nothing -> (state, "You don't have questions to ask.")
-             else (state, "There is no such person here.")
+           in if person `elem` peopleHere
+                then case Map.lookup person dialogues of
+                  Just qaList ->
+                    (state, "Starting dialogue...")
+                  Nothing -> (state, "You don't have questions to ask.")
+                else (state, "There is no such person here.")
         _ -> (state, "Unknown person.")
-
+    ["help"] -> (state, helpMessage)
     ["quit"] -> (state, "Goodbye!")
-
     _ -> (state, "Unknown command. Use: move <RoomName>, search, ask <PersonName> or quit")
 
 search :: GameState -> (GameState, String)
@@ -263,51 +269,70 @@ search state =
       newKeys = filter (`notElem` foundKeys state) keysInRoom
       newClues = filter (`notElem` foundClues state) cluesInRoom
       newPuzzle = case puzzleInRoom of
-                    Just (desc, _) -> if room `elem` solvedPuzzles state then Nothing else Just desc
-                    Nothing -> Nothing
+        Just (desc, _) -> if room `elem` solvedPuzzles state then Nothing else Just desc
+        Nothing -> Nothing
 
-      message = if null newHints && null newKeys && null newClues && newPuzzle == Nothing
-                then "There's nothing else interesting here."
-                else unlines $
-                  map ("Hint: " ++) newHints ++
-                  map ("You found a key: " ++) newKeys ++
-                  map ("You found a clue: " ++) newClues ++
-                  maybe [] (\desc -> ["You discovered a puzzle: " ++ desc]) newPuzzle
+      message =
+        if null newHints && null newKeys && null newClues && newPuzzle == Nothing
+          then "There's nothing else interesting here."
+          else
+            unlines $
+              map ("Hint: " ++) newHints
+                ++ map ("You found a key: " ++) newKeys
+                ++ map ("You found a clue: " ++) newClues
+                ++ maybe [] (\desc -> ["You discovered a puzzle: " ++ desc]) newPuzzle
 
-      newState = state
-        { foundHints = foundHints state ++ newHints
-        , foundKeys  = foundKeys state ++ newKeys
-        , foundClues = foundClues state ++ newClues
-        }
-  in (newState, message)
-
-
-
+      newState =
+        state
+          { foundHints = foundHints state ++ newHints,
+            foundKeys = foundKeys state ++ newKeys,
+            foundClues = foundClues state ++ newClues
+          }
+   in (newState, message)
 
 solve :: String -> GameState -> (GameState, String)
 solve attempt state =
   let room = currentRoom state
-  in case Map.lookup room puzzles of
-       Just (_, correctAnswer) ->
-         if attempt == correctAnswer && room `notElem` solvedPuzzles state
-         then
-           let newState = state { solvedPuzzles = room : solvedPuzzles state }
-           in (newState, "You solved the riddle! Now you can look for clues.")
-         else
-           (state, "Wrong answer. Try again.")
-       Nothing -> (state, "There is no puzzle to solve here.")
-
+   in case Map.lookup room puzzles of
+        Just (_, correctAnswer) ->
+          if attempt == correctAnswer && room `notElem` solvedPuzzles state
+            then
+              let newState = state {solvedPuzzles = room : solvedPuzzles state}
+               in (newState, "You solved the riddle! Now you can look for clues.")
+            else
+              (state, "Wrong answer. Try again.")
+        Nothing -> (state, "There is no puzzle to solve here.")
 
 currentLocation :: GameState -> (GameState, String)
 currentLocation state =
   let room = currentRoom state
       exits = Map.findWithDefault [] room neighbors
       people = Map.findWithDefault [] room peopleInRoom
-      peopleDesc = if null people 
-                   then "" 
-                   else "\nPeople here:\n" ++ unlines (map describePerson people)
-  in (state, 
-      "Current location: " ++ show room ++ "\n" ++
-      roomDescription room ++ "\n" ++
-      peopleDesc ++
-      "\nExits: " ++ show exits)
+      peopleDesc =
+        if null people
+          then ""
+          else "\nPeople here:\n" ++ unlines (map describePerson people)
+   in ( state,
+        "Current location: "
+          ++ show room
+          ++ "\n"
+          ++ roomDescription room
+          ++ "\n"
+          ++ peopleDesc
+          ++ "\nExits: "
+          ++ show exits
+      )
+
+
+helpMessage :: String
+helpMessage = unlines
+  [ "Available commands:"
+  , "  move <Room>         - Move to another room"
+  , "  search              - Search the current room for clues, hints and items"
+  , "  solve <answer>      - Attempt to solve a puzzle in current room"
+  , "  ask <Person>        - Talk to a person in current room"
+  , "  current location    - Show your current location and possible exits"
+  , "  help                - Show this help message"
+  , "  quit                - Quit the game"
+  , "Note: Room and Person names are case-sensitive!"
+  ]
