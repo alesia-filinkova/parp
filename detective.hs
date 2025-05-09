@@ -27,7 +27,9 @@ data GameState = GameState
     foundKeys :: [String],
     foundClues :: [String],
     solvedPuzzles :: [Room],
-    openedObjects :: [String]  
+    openedObjects :: [String],
+    askedQuestions :: [(Person, Question)],
+    questionNotes :: [String]  
   }
   deriving (Show)
 
@@ -136,6 +138,26 @@ dialogues =
       )
     ]
 
+dialogueNotes :: Map (Person, Question) String
+dialogueNotes = Map.fromList
+  [ ((Wilson, "Where were you the day Blackwood went missing?"), "Wilson was at the hotel all evening yesterday."),
+    ((Wilson, "Did you see anyone that evening?"), "Wilson saw Livingston around 9 p.m. heading to room 101."),
+    ((Wilson, "Are you sure it was Livingston?"), "Wilson insists that he could not have confused Livingston with another guest from Room 104."),
+    ((Wilson, "So where is this man now?"), "The unknown person from room 104 left in the morning after the rain, heading to a neighboring town."),
+    ((Wilson, "What was your relationship with Blackwood?"), "Wilson claims he was simply working for Blackwood, but his reaction seems suspicious."),
+    
+    ((Livingston, "Where were you the day Blackwood went missing?"), "Livingston claims he was not at the hotel because he was at a meeting in another city."),
+    ((Livingston, "Did you know Blackwood?"), "Livingstone says he had encountered Blackwood at various business meetings, but they never had a serious venture together."),
+    ((Livingston, "The administrator says he saw you around nine in the evening."), "Livingston denies being at the hotel that evening. He claims Wilson was mistaken."),
+    ((Livingston, "What is your relationship with Wilson?"), "Livingston claims he had little contact with Wilson other than occasional meetings at the hotel."),
+
+    ((Eleanor, "Did you know Blackwood well?"), "Eleanor says she and Blackwood were childhood friends. She helps him run the hotel."),
+    ((Eleanor, "Where were you the day Blackwood went missing?"), "Eleanor says that two days before Blackwood's disappearance, she left to care for her sick mother in another city and returned a week later."),
+    ((Eleanor, "Do you know where his papers or notes might be?"), "Eleanor reveals that Blackwood had a safe in the basement where he kept important documents."),
+    ((Eleanor, "Who else could have known about this safe?"), "Eleanor isn't sure, but if Blackwood told someone about the safe, it means he trusted that person very much.")
+  ]
+
+
 askPerson :: Room -> Person -> String
 askPerson room person =
   let peopleHere = Map.findWithDefault [] room peopleInRoom
@@ -145,25 +167,38 @@ askPerson room person =
           Nothing -> "This person doesn't want to talk."
         else "There is no such person here."
 
-askQuestions :: [(Question, Answer)] -> IO ()
-askQuestions [] = putStrLn "No more questions."
-askQuestions qaList = do
-  putStrLn "\nAvailable questions:"
-  mapM_ (\(i, (q, _)) -> putStrLn $ show i ++ ". " ++ q) (zip [1 ..] qaList)
-  putStrLn "Enter the number of the question you want to ask (or 0 to stop):"
-  putStr "> "
-  hFlush stdout
-  choiceStr <- getLine
-  case reads choiceStr of
-    [(0, "")] -> putStrLn "You ended the conversation."
-    [(n, "")] | n >= 1 && n <= length qaList -> do
-      let (_, answer) = qaList !! (n - 1)
-      putStrLn ("\nAnswer: " ++ answer)
-      let qaList' = take (n - 1) qaList ++ drop n qaList
-      askQuestions qaList'
-    _ -> do
-      putStrLn "Invalid choice."
-      askQuestions qaList
+askQuestions :: Person -> [(Question, Answer)] -> GameState -> IO GameState
+askQuestions person qaList state = loop filteredQAs state
+  where
+    prevQs = [q | (p, q) <- askedQuestions state, p == person]
+    filteredQAs = filter (\(q, _) -> q `notElem` prevQs) qaList
+
+    loop [] s = do
+      putStrLn "No more questions."
+      return s
+
+    loop qa s = do
+      putStrLn "\nAvailable questions:"
+      mapM_ (\(i, (q, _)) -> putStrLn $ show i ++ ". " ++ q) (zip [1 ..] qa)
+      putStrLn "Enter the number of the question you want to ask (or 0 to stop):"
+      putStr "> "
+      hFlush stdout
+      choiceStr <- getLine
+      case reads choiceStr of
+        [(0, "")] -> do
+          putStrLn "You ended the conversation."
+          return s
+        [(n, "")] | n >= 1 && n <= length qa -> do
+          let (question, answer) = qa !! (n - 1)
+          putStrLn ("\nAnswer: " ++ answer)
+          let newAsked = askedQuestions s ++ [(person, question)]
+              newNote = Map.findWithDefault ("You asked " ++ show person ++ " about: " ++ question) (person, question) dialogueNotes
+              newState = s { askedQuestions = newAsked, questionNotes = questionNotes s ++ [newNote] }
+              qa' = take (n - 1) qa ++ drop n qa
+          loop qa' newState
+        _ -> do
+          putStrLn "Invalid choice."
+          loop qa s
 
 describePeople :: Room -> String
 describePeople room =
@@ -184,7 +219,9 @@ initialState =
       foundKeys = [],
       foundClues = [],
       solvedPuzzles = [],
-      openedObjects = []
+      openedObjects = [],
+      askedQuestions = [],
+      questionNotes = []
     }
 
 gameLoop :: GameState -> IO ()
@@ -200,8 +237,8 @@ gameLoop state = do
            in if person `elem` peopleHere
                 then case Map.lookup person dialogues of
                   Just qaList -> do
-                    askQuestions qaList
-                    gameLoop state
+                    newState <- askQuestions person qaList state
+                    gameLoop newState
                   Nothing -> do
                     putStrLn "You don't have questions to ask."
                     gameLoop state
@@ -243,17 +280,6 @@ handleCommand input state =
     ["search"] -> search state
     ["solve", attempt] -> solve attempt state
     ["current", "location"] -> currentLocation state
-    ["ask", personStr] ->
-      case reads personStr of
-        [(person, "")] ->
-          let peopleHere = Map.findWithDefault [] (currentRoom state) peopleInRoom
-           in if person `elem` peopleHere
-                then case Map.lookup person dialogues of
-                  Just qaList ->
-                    (state, "Starting dialogue...")
-                  Nothing -> (state, "You don't have questions to ask.")
-                else (state, "There is no such person here.")
-        _ -> (state, "Unknown person.")
     ["use", key, target] -> 
       use key target state
     ["inventory"] -> 
@@ -378,8 +404,9 @@ information :: GameState -> (GameState, String)
 information state =
   let hints = foundHints state
       clueInfo = foundClues state
-      allInfo = "You know that:\n- Eleanor is Blackwood's subordinate\n" ++
-                unlines (map ("- " ++) (hints ++ clueInfo))
+      questions = map (\(p, q) -> "- Asked " ++ show p ++ ": " ++ q) (askedQuestions state)
+      allInfo = "You know that:\n- Eleanor is Blackwood's subordinate\n"
+                ++ unlines (map ("- " ++) (hints ++ clueInfo ++ questionNotes state))
   in (state, allInfo)
 
 accuse :: String -> GameState -> (GameState, String)
