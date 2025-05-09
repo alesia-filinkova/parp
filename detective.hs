@@ -65,9 +65,9 @@ generateKeyLocations = do
   r1 <- randomRoom possibleRooms
   r2 <- randomRoom (filter (/= r1) possibleRooms)
   let keyList =
-        [ (Office, ["small_key hidden behind books"]),
-          (r1, ["old_key in the corner"]),
-          (r2, ["room_key on the floor"])
+        [ (Office, ["small_key"]),
+          (r1, ["old_key"]),
+          (r2, ["room_key"])
         ]
   return $ Map.fromListWith (++) keyList
 
@@ -373,17 +373,17 @@ currentLocation state =
 lockedObjects :: Map String String
 lockedObjects =
   Map.fromList
-    [ ("basement", "old_key"),
+    [ ("Basement", "old_key"),
       ("desk_drawer", "small_key"),
-      ("administrator_room", "room_key")
+      ("AdministratorRoom", "room_key")
     ]
 
 objectLocations :: Map String Room
 objectLocations =
   Map.fromList
-    [ ("basement", Basement),
+    [ ("Basement", Office),
       ("desk_drawer", Office),
-      ("administrator_room", AdministratorRoom)
+      ("AdministratorRoom", Hallway)
     ]
 
 use :: String -> String -> GameState -> (GameState, String)
