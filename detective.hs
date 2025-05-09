@@ -1,9 +1,12 @@
 module Main where
 
 import Control.Monad (forever)
+import Data.List
 import Data.Map (Map)
 import Data.Map qualified as Map
 import System.IO (hFlush, stdout)
+import System.Random (randomRIO)
+import Data.Char (toLower)
 
 data Room
   = Lobby
@@ -25,7 +28,11 @@ data GameState = GameState
     foundHints :: [String],
     foundKeys :: [String],
     foundClues :: [String],
-    solvedPuzzles :: [Room]
+    solvedPuzzles :: [Room],
+    openedObjects :: [String],
+    askedQuestions :: [(Person, Question)],
+    questionNotes :: [String],
+    keyLocations :: Map Room [String]
   }
   deriving (Show)
 
@@ -53,13 +60,22 @@ hints =
       (Office, ["There is a painting with the date 1937.", "A note about money in the basement.", "A torn note about checking the basement."])
     ]
 
-keys :: Map Room [String]
-keys =
-  Map.fromList
-    [ (Office, ["small_key hidden behind books"]),
-      (Room102, ["old_key in the corner"]),
-      (Hallway, ["room_key on the floor"])
-    ]
+generateKeyLocations :: IO (Map Room [String])
+generateKeyLocations = do
+  let possibleRooms = [Hallway, Room102, Room103, Room104]
+  r1 <- randomRoom possibleRooms
+  r2 <- randomRoom (filter (/= r1) possibleRooms)
+  let keyList =
+        [ (Office, ["small_key"]),
+          (r1, ["old_key"]),
+          (r2, ["room_key"])
+        ]
+  return $ Map.fromListWith (++) keyList
+
+randomRoom :: [Room] -> IO Room
+randomRoom rooms = do
+  idx <- randomRIO (0, length rooms - 1)
+  return (rooms !! idx)
 
 clues :: Map Room [String]
 clues =
@@ -76,7 +92,7 @@ puzzles =
     [ (Office, ("Bookshelf puzzle to move books.", "left")),
       (AdministratorRoom, ("Three levers puzzle.", "up_down_up")),
       (Room101, ("Paintings arrangement puzzle.", "red_blue_green")),
-      (Basement, ("Safe with code 1937.", "1937"))
+      (Basement, ("Enter the code to open safe", "1937"))
     ]
 
 roomDescription :: Room -> String
@@ -134,6 +150,24 @@ dialogues =
       )
     ]
 
+dialogueNotes :: Map (Person, Question) String
+dialogueNotes =
+  Map.fromList
+    [ ((Wilson, "Where were you the day Blackwood went missing?"), "Wilson was at the hotel all evening yesterday."),
+      ((Wilson, "Did you see anyone that evening?"), "Wilson saw Livingston around 9 p.m. heading to room 101."),
+      ((Wilson, "Are you sure it was Livingston?"), "Wilson insists that he could not have confused Livingston with another guest from Room 104."),
+      ((Wilson, "So where is this man now?"), "The unknown person from room 104 left in the morning after the rain, heading to a neighboring town."),
+      ((Wilson, "What was your relationship with Blackwood?"), "Wilson claims he was simply working for Blackwood, but his reaction seems suspicious."),
+      ((Livingston, "Where were you the day Blackwood went missing?"), "Livingston claims he was not at the hotel because he was at a meeting in another city."),
+      ((Livingston, "Did you know Blackwood?"), "Livingstone says he had encountered Blackwood at various business meetings, but they never had a serious venture together."),
+      ((Livingston, "The administrator says he saw you around nine in the evening."), "Livingston denies being at the hotel that evening. He claims Wilson was mistaken."),
+      ((Livingston, "What is your relationship with Wilson?"), "Livingston claims he had little contact with Wilson other than occasional meetings at the hotel."),
+      ((Eleanor, "Did you know Blackwood well?"), "Eleanor says she and Blackwood were childhood friends. She helps him run the hotel."),
+      ((Eleanor, "Where were you the day Blackwood went missing?"), "Eleanor says that two days before Blackwood's disappearance, she left to care for her sick mother in another city and returned a week later."),
+      ((Eleanor, "Do you know where his papers or notes might be?"), "Eleanor reveals that Blackwood had a safe in the basement where he kept important documents."),
+      ((Eleanor, "Who else could have known about this safe?"), "Eleanor isn't sure, but if Blackwood told someone about the safe, it means he trusted that person very much.")
+    ]
+
 askPerson :: Room -> Person -> String
 askPerson room person =
   let peopleHere = Map.findWithDefault [] room peopleInRoom
@@ -143,25 +177,37 @@ askPerson room person =
           Nothing -> "This person doesn't want to talk."
         else "There is no such person here."
 
-askQuestions :: [(Question, Answer)] -> IO ()
-askQuestions [] = putStrLn "No more questions."
-askQuestions qaList = do
-  putStrLn "\nAvailable questions:"
-  mapM_ (\(i, (q, _)) -> putStrLn $ show i ++ ". " ++ q) (zip [1 ..] qaList)
-  putStrLn "Enter the number of the question you want to ask (or 0 to stop):"
-  putStr "> "
-  hFlush stdout
-  choiceStr <- getLine
-  case reads choiceStr of
-    [(0, "")] -> putStrLn "You ended the conversation."
-    [(n, "")] | n >= 1 && n <= length qaList -> do
-      let (_, answer) = qaList !! (n - 1)
-      putStrLn ("\nAnswer: " ++ answer)
-      let qaList' = take (n - 1) qaList ++ drop n qaList
-      askQuestions qaList'
-    _ -> do
-      putStrLn "Invalid choice."
-      askQuestions qaList
+askQuestions :: Person -> [(Question, Answer)] -> GameState -> IO GameState
+askQuestions person qaList state = loop filteredQAs state
+  where
+    prevQs = [q | (p, q) <- askedQuestions state, p == person]
+    filteredQAs = filter (\(q, _) -> q `notElem` prevQs) qaList
+
+    loop [] s = do
+      putStrLn "No more questions."
+      return s
+    loop qa s = do
+      putStrLn "\nAvailable questions:"
+      mapM_ (\(i, (q, _)) -> putStrLn $ show i ++ ". " ++ q) (zip [1 ..] qa)
+      putStrLn "Enter the number of the question you want to ask (or 0 to stop):"
+      putStr "> "
+      hFlush stdout
+      choiceStr <- getLine
+      case reads choiceStr of
+        [(0, "")] -> do
+          putStrLn "You ended the conversation."
+          return s
+        [(n, "")] | n >= 1 && n <= length qa -> do
+          let (question, answer) = qa !! (n - 1)
+          putStrLn ("\nAnswer: " ++ answer)
+          let newAsked = askedQuestions s ++ [(person, question)]
+              newNote = Map.findWithDefault ("You asked " ++ show person ++ " about: " ++ question) (person, question) dialogueNotes
+              newState = s {askedQuestions = newAsked, questionNotes = questionNotes s ++ [newNote]}
+              qa' = take (n - 1) qa ++ drop n qa
+          loop qa' newState
+        _ -> do
+          putStrLn "Invalid choice."
+          loop qa s
 
 describePeople :: Room -> String
 describePeople room =
@@ -172,16 +218,21 @@ main :: IO ()
 main = do
   putStrLn "Welcome to the Blackwood Hotel!"
   putStrLn "Type 'help' for list of available commands."
-  gameLoop initialState
+  keysMap <- generateKeyLocations
+  gameLoop (initialState keysMap)
 
-initialState :: GameState
-initialState =
+initialState :: Map Room [String] -> GameState
+initialState keyLocs =
   GameState
     { currentRoom = Lobby,
       foundHints = [],
       foundKeys = [],
       foundClues = [],
-      solvedPuzzles = []
+      solvedPuzzles = [],
+      openedObjects = [],
+      askedQuestions = [],
+      questionNotes = [],
+      keyLocations = keyLocs
     }
 
 gameLoop :: GameState -> IO ()
@@ -197,8 +248,8 @@ gameLoop state = do
            in if person `elem` peopleHere
                 then case Map.lookup person dialogues of
                   Just qaList -> do
-                    askQuestions qaList
-                    gameLoop state
+                    newState <- askQuestions person qaList state
+                    gameLoop newState
                   Nothing -> do
                     putStrLn "You don't have questions to ask."
                     gameLoop state
@@ -223,34 +274,37 @@ handleCommand input state =
         [(room, "")] ->
           if room `elem` Map.findWithDefault [] (currentRoom state) neighbors
             then
-              let newState = state {currentRoom = room}
-                  desc =
-                    "\nYou are in: "
-                      ++ show (currentRoom newState)
-                      ++ "\n"
-                      ++ roomDescription (currentRoom newState)
-                      ++ "\n"
-                      ++ describePeople (currentRoom newState)
-                      ++ "\n"
-                      ++ "From here you can go to: "
-                      ++ show (Map.findWithDefault [] (currentRoom newState) neighbors)
-               in (newState, desc)
+              let roomName = show room
+                  isLocked = roomName `Map.member` lockedObjects
+                             && not (roomName `elem` openedObjects state)
+              in if isLocked
+                    then (state, "The door to " ++ roomName ++ " is locked.")
+                    else
+                      let newState = state {currentRoom = room}
+                          desc = "\nYou are in: "
+                                  ++ roomName
+                                  ++ "\n"
+                                  ++ roomDescription room
+                                  ++ "\n"
+                                  ++ describePeople room
+                                  ++ "\n"
+                                  ++ "From here you can go to: "
+                                  ++ show (Map.findWithDefault [] room neighbors)
+                      in (newState, desc)
             else (state, "You can't go there from here.")
         _ -> (state, "Unknown room.")
+
     ["search"] -> search state
     ["solve", attempt] -> solve attempt state
     ["current", "location"] -> currentLocation state
-    ["ask", personStr] ->
-      case reads personStr of
-        [(person, "")] ->
-          let peopleHere = Map.findWithDefault [] (currentRoom state) peopleInRoom
-           in if person `elem` peopleHere
-                then case Map.lookup person dialogues of
-                  Just qaList ->
-                    (state, "Starting dialogue...")
-                  Nothing -> (state, "You don't have questions to ask.")
-                else (state, "There is no such person here.")
-        _ -> (state, "Unknown person.")
+    ["use", key, target] ->
+      use key target state
+    ["inventory"] ->
+      inventory state
+    ["information"] ->
+      information state
+    ["accuse", suspect] ->
+      accuse suspect state
     ["help"] -> (state, helpMessage)
     ["quit"] -> (state, "Goodbye!")
     _ -> (state, "Unknown command. Use: move <RoomName>, search, ask <PersonName> or quit")
@@ -259,7 +313,7 @@ search :: GameState -> (GameState, String)
 search state =
   let room = currentRoom state
       hintsInRoom = Map.findWithDefault [] room hints
-      keysInRoom = Map.findWithDefault [] room keys
+      keysInRoom = Map.findWithDefault [] room (keyLocations state)
       allCluesInRoom = Map.findWithDefault [] room clues
       puzzleInRoom = Map.lookup room puzzles
 
@@ -323,16 +377,82 @@ currentLocation state =
           ++ show exits
       )
 
+lockedObjects :: Map String String
+lockedObjects =
+  Map.fromList
+    [ ("Basement", "old_key"),
+      ("desk_drawer", "small_key"),
+      ("AdministratorRoom", "room_key")
+    ]
+
+objectLocations :: Map String Room
+objectLocations =
+  Map.fromList
+    [ ("Basement", Office),
+      ("desk_drawer", Office),
+      ("AdministratorRoom", Hallway)
+    ]
+
+use :: String -> String -> GameState -> (GameState, String)
+use key target state
+  | key `notElem` foundKeys state =
+      (state, "You don't have such an item.")
+  | not (Map.member target lockedObjects) =
+      (state, "This item cannot be used here.")
+  | Map.findWithDefault "" target lockedObjects /= key =
+      (state, "This key doesn't fit here.")
+  | target `elem` openedObjects state =
+      (state, "This is already open.")
+  | currentRoom state /= Map.findWithDefault Lobby target objectLocations =
+      (state, "The target is not in this room.")
+  | otherwise =
+      let newState = state {openedObjects = target : openedObjects state}
+       in (newState, "You used " ++ key ++ " and opened " ++ target ++ ".")
+
+inventory :: GameState -> (GameState, String)
+inventory state =
+  let keys = foundKeys state
+      clues = foundClues state
+      items = keys ++ clues
+      itemsList =
+        if null items
+          then "You have no items."
+          else "Your items:\n" ++ unlines (map ("- " ++) items)
+   in (state, itemsList)
+
+information :: GameState -> (GameState, String)
+information state =
+  let hints = foundHints state
+      clueInfo = foundClues state
+      questions = map (\(p, q) -> "- Asked " ++ show p ++ ": " ++ q) (askedQuestions state)
+      allInfo =
+        "You know that:\n- Eleanor is Blackwood's subordinate\n"
+          ++ unlines (map ("- " ++) (hints ++ clueInfo ++ questionNotes state))
+   in (state, allInfo)
+
+accuse :: String -> GameState -> (GameState, String)
+accuse suspect state
+  | suspect == "wilson"
+      && "Blackwood's body with a bullet next to a gun." `elem` foundClues state
+      && "A cabinet full of money and hotel documents." `elem` foundClues state =
+      (state, "You solved the case! Wilson is under arrest.\nHe killed Blackwood for his money and tried to frame Livingston.\n\nThe game is over. Please enter the \"quit\" command.")
+  | otherwise =
+      (state, "You don't have enough evidence or you chose the wrong suspect.")
 
 helpMessage :: String
-helpMessage = unlines
-  [ "Available commands:"
-  , "  move <Room>         - Move to another room"
-  , "  search              - Search the current room for clues, hints and items"
-  , "  solve <answer>      - Attempt to solve a puzzle in current room"
-  , "  ask <Person>        - Talk to a person in current room"
-  , "  current location    - Show your current location and possible exits"
-  , "  help                - Show this help message"
-  , "  quit                - Quit the game"
-  , "Note: Room and Person names are case-sensitive!"
-  ]
+helpMessage =
+  unlines
+    [ "Available commands:",
+      "  move <Room>         - Move to another room",
+      "  search              - Search the current room for clues, hints and items",
+      "  solve <answer>      - Attempt to solve a puzzle in current room",
+      "  ask <Person>        - Talk to a person in current room",
+      "  use <Key> <Target>  - Use a key to unlock something",
+      "  inventory           - View items you have collected",
+      "  information         - View what you know about the case",
+      "  accuse <Person>     - Accuse someone of the crime",
+      "  current location    - Show your current location and possible exits",
+      "  help                - Show this help message",
+      "  quit                - Quit the game",
+      "Note: Room and Person names are case-sensitive!"
+    ]
