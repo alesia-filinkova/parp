@@ -6,6 +6,7 @@ import Data.Map (Map)
 import Data.Map qualified as Map
 import System.IO (hFlush, stdout)
 import System.Random (randomRIO)
+import Data.Char (toLower)
 
 data Room
   = Lobby
@@ -273,20 +274,26 @@ handleCommand input state =
         [(room, "")] ->
           if room `elem` Map.findWithDefault [] (currentRoom state) neighbors
             then
-              let newState = state {currentRoom = room}
-                  desc =
-                    "\nYou are in: "
-                      ++ show (currentRoom newState)
-                      ++ "\n"
-                      ++ roomDescription (currentRoom newState)
-                      ++ "\n"
-                      ++ describePeople (currentRoom newState)
-                      ++ "\n"
-                      ++ "From here you can go to: "
-                      ++ show (Map.findWithDefault [] (currentRoom newState) neighbors)
-               in (newState, desc)
+              let roomName = show room
+                  isLocked = roomName `Map.member` lockedObjects
+                             && not (roomName `elem` openedObjects state)
+              in if isLocked
+                    then (state, "The door to " ++ roomName ++ " is locked.")
+                    else
+                      let newState = state {currentRoom = room}
+                          desc = "\nYou are in: "
+                                  ++ roomName
+                                  ++ "\n"
+                                  ++ roomDescription room
+                                  ++ "\n"
+                                  ++ describePeople room
+                                  ++ "\n"
+                                  ++ "From here you can go to: "
+                                  ++ show (Map.findWithDefault [] room neighbors)
+                      in (newState, desc)
             else (state, "You can't go there from here.")
         _ -> (state, "Unknown room.")
+
     ["search"] -> search state
     ["solve", attempt] -> solve attempt state
     ["current", "location"] -> currentLocation state
