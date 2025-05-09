@@ -4,6 +4,7 @@ import Control.Monad (forever)
 import Data.Map (Map)
 import Data.Map qualified as Map
 import System.IO (hFlush, stdout)
+import Data.List
 
 data Room
   = Lobby
@@ -25,7 +26,8 @@ data GameState = GameState
     foundHints :: [String],
     foundKeys :: [String],
     foundClues :: [String],
-    solvedPuzzles :: [Room]
+    solvedPuzzles :: [Room],
+    openedObjects :: [String]  
   }
   deriving (Show)
 
@@ -181,7 +183,8 @@ initialState =
       foundHints = [],
       foundKeys = [],
       foundClues = [],
-      solvedPuzzles = []
+      solvedPuzzles = [],
+      openedObjects = []
     }
 
 gameLoop :: GameState -> IO ()
@@ -251,6 +254,14 @@ handleCommand input state =
                   Nothing -> (state, "You don't have questions to ask.")
                 else (state, "There is no such person here.")
         _ -> (state, "Unknown person.")
+    ["use", key, target] -> 
+      use key target state
+    ["inventory"] -> 
+      inventory state
+    ["information"] -> 
+      information state
+    ["accuse", suspect] -> 
+      accuse suspect state
     ["help"] -> (state, helpMessage)
     ["quit"] -> (state, "Goodbye!")
     _ -> (state, "Unknown command. Use: move <RoomName>, search, ask <PersonName> or quit")
@@ -323,6 +334,62 @@ currentLocation state =
           ++ show exits
       )
 
+lockedObjects :: Map String String  
+lockedObjects = Map.fromList
+  [ ("basement", "old_key"),
+    ("desk_drawer", "small_key"),
+    ("administrator_room", "room_key")
+  ]
+
+objectLocations :: Map String Room
+objectLocations = Map.fromList
+  [ ("basement", Basement),
+    ("desk_drawer", Office),
+    ("administrator_room", AdministratorRoom)
+  ]
+
+use :: String -> String -> GameState -> (GameState, String)
+use key target state
+  | key `notElem` foundKeys state = 
+      (state, "You don't have such an item.")
+  | not (Map.member target lockedObjects) =
+      (state, "This item cannot be used here.")
+  | Map.findWithDefault "" target lockedObjects /= key =
+      (state, "This key doesn't fit here.")
+  | target `elem` openedObjects state =
+      (state, "This is already open.")
+  | currentRoom state /= Map.findWithDefault Lobby target objectLocations =
+      (state, "The target is not in this room.")
+  | otherwise =
+      let newState = state { openedObjects = target : openedObjects state }
+      in (newState, "You used " ++ key ++ " and opened " ++ target ++ ".")
+
+inventory :: GameState -> (GameState, String)
+inventory state =
+  let keys = foundKeys state
+      clues = foundClues state
+      items = keys ++ clues
+      itemsList = if null items
+                  then "You have no items."
+                  else "Your items:\n" ++ unlines (map ("- " ++) items)
+  in (state, itemsList)
+
+information :: GameState -> (GameState, String)
+information state =
+  let hints = foundHints state
+      clueInfo = foundClues state
+      allInfo = "You know that:\n- Eleanor is Blackwood's subordinate\n" ++
+                unlines (map ("- " ++) (hints ++ clueInfo))
+  in (state, allInfo)
+
+accuse :: String -> GameState -> (GameState, String)
+accuse suspect state
+  | suspect == "wilson" && 
+    "Blackwood's body with a bullet next to a gun." `elem` foundClues state &&
+    "A cabinet full of money and hotel documents." `elem` foundClues state =
+      (state, "You solved the case! Wilson is under arrest.\nHe killed Blackwood for his money and tried to frame Livingston.\n\nThe game is over. Please enter the \"quit\" command.")
+  | otherwise =
+      (state, "You don't have enough evidence or you chose the wrong suspect.")
 
 helpMessage :: String
 helpMessage = unlines
@@ -331,6 +398,10 @@ helpMessage = unlines
   , "  search              - Search the current room for clues, hints and items"
   , "  solve <answer>      - Attempt to solve a puzzle in current room"
   , "  ask <Person>        - Talk to a person in current room"
+  , "  use <Key> <Target>  - Use a key to unlock something"
+  , "  inventory           - View items you have collected"
+  , "  information         - View what you know about the case"
+  , "  accuse <Person>     - Accuse someone of the crime"
   , "  current location    - Show your current location and possible exits"
   , "  help                - Show this help message"
   , "  quit                - Quit the game"
