@@ -1,6 +1,6 @@
 Object subclass: Room [
     | name |
-    
+
     Room class >> lobby [ ^self new name: 'Lobby' ]
     Room class >> hallway [ ^self new name: 'Hallway' ]
     Room class >> room101 [ ^self new name: 'Room101' ]
@@ -10,43 +10,43 @@ Object subclass: Room [
     Room class >> administratorRoom [ ^self new name: 'AdministratorRoom' ]
     Room class >> basement [ ^self new name: 'Basement' ]
     Room class >> office [ ^self new name: 'Office' ]
-    
+
     name: aName [ name := aName ]
     name [ ^name ]
-    
+
     = other [ ^self class = other class and: [name = other name] ]
     hash [ ^name hash ]
-    
+
     printOn: aStream [ aStream nextPutAll: name ]
 ]
 
 Object subclass: Person [
     | name |
-    
+
     Person class >> wilson [ ^self new name: 'Wilson' ]
     Person class >> livingston [ ^self new name: 'Livingston' ]
     Person class >> eleanor [ ^self new name: 'Eleanor' ]
-    
+
     name: aName [ name := aName ]
     name [ ^name ]
-    
+
     = other [ ^self class = other class and: [name = other name] ]
     hash [ ^name hash ]
-    
+
     printOn: aStream [ aStream nextPutAll: name ]
 ]
 
 Object subclass: GameState [
-    | currentRoom foundHints foundKeys foundClues solvedPuzzles 
+    | currentRoom foundHints foundKeys foundClues solvedPuzzles
       openedObjects askedQuestions questionNotes keyLocations |
-    
+
     GameState class >> new [
         | state |
         state := super new.
         state initialize.
         ^state
     ]
-    
+
     initialize [
         currentRoom := Room lobby.
         foundHints := OrderedCollection new.
@@ -58,7 +58,7 @@ Object subclass: GameState [
         questionNotes := OrderedCollection new.
         keyLocations := Dictionary new.
     ]
-    
+
     currentRoom [ ^currentRoom ]
     currentRoom: aRoom [ currentRoom := aRoom ]
     foundHints [ ^foundHints ]
@@ -73,7 +73,7 @@ Object subclass: GameState [
 ]
 
 Object subclass: GameData [
-    
+
     GameData class >> roomDescription: room [
         room name = 'Lobby' ifTrue: [
             ^'You are in the lobby of an old hotel. Dusty carpets and the smell of dampness create an oppressive atmosphere.'
@@ -104,7 +104,7 @@ Object subclass: GameData [
         ].
         ^'Unknown room'
     ]
-    
+
     GameData class >> hintsFor: room [
         | hints |
         hints := Dictionary new.
@@ -115,7 +115,7 @@ Object subclass: GameData [
         hints at: 'Office' put: #('There is a painting with the date 1937.' 'A note about money in the basement.' 'A torn note about checking the basement.').
         ^hints at: room name ifAbsent: [#()]
     ]
-    
+
     GameData class >> cluesFor: room [
         | clues |
         clues := Dictionary new.
@@ -125,7 +125,7 @@ Object subclass: GameData [
         clues at: 'Office' put: #('Livingston''s business card in a drawer.').
         ^clues at: room name ifAbsent: [#()]
     ]
-    
+
     GameData class >> puzzleFor: room [
         | puzzles |
         puzzles := Dictionary new.
@@ -135,7 +135,7 @@ Object subclass: GameData [
         puzzles at: 'Basement' put: #('Enter the code to open safe' '1937').
         ^puzzles at: room name ifAbsent: [nil]
     ]
-    
+
     GameData class >> neighborsFor: room [
         | neighbors |
         neighbors := Dictionary new.
@@ -150,7 +150,7 @@ Object subclass: GameData [
         neighbors at: 'Basement' put: #('Office').
         ^neighbors at: room name ifAbsent: [#()]
     ]
-    
+
     GameData class >> peopleInRoom: room [
         | people |
         people := Dictionary new.
@@ -159,7 +159,7 @@ Object subclass: GameData [
         people at: 'Room101' put: #('Livingston').
         ^people at: room name ifAbsent: [#()]
     ]
-    
+
     GameData class >> describePerson: person [
         person name = 'Wilson' ifTrue: [
             ^'You see Wilson – the hotel administrator. Maybe he knows something?'
@@ -172,7 +172,7 @@ Object subclass: GameData [
         ].
         ^'Unknown person'
     ]
-    
+
     GameData class >> questionsFor: person [
         person name = 'Wilson' ifTrue: [
             ^#(
@@ -201,7 +201,7 @@ Object subclass: GameData [
         ].
         ^#()
     ]
-    
+
     GameData class >> lockedObjects [
         | objects |
         objects := Dictionary new.
@@ -210,7 +210,7 @@ Object subclass: GameData [
         objects at: 'AdministratorRoom' put: 'room_key'.
         ^objects
     ]
-    
+
     GameData class >> objectLocations [
         | locations |
         locations := Dictionary new.
@@ -223,19 +223,19 @@ Object subclass: GameData [
 
 Object subclass: DetectiveGame [
     | gameState |
-    
+
     DetectiveGame class >> new [
         | game |
         game := super new.
         game initialize.
         ^game
     ]
-    
+
     initialize [
         gameState := GameState new.
         self generateKeyLocations.
     ]
-    
+
     generateKeyLocations [
         | possibleRooms r1 r2 keyLocs |
         possibleRooms := #('Hallway' 'Room102' 'Room103' 'Room104').
@@ -244,20 +244,20 @@ Object subclass: DetectiveGame [
         [r1 = r2] whileTrue: [
             r2 := possibleRooms at: (Random between: 1 and: possibleRooms size)
         ].
-        
+
         keyLocs := Dictionary new.
         keyLocs at: 'Office' put: #('small_key').
         keyLocs at: r1 put: #('old_key').
         keyLocs at: r2 put: #('room_key').
         gameState keyLocations: keyLocs.
     ]
-    
+
     start [
         'Welcome to the Blackwood Hotel!' printNl.
         'Type ''help'' for list of available commands.' printNl.
         self gameLoop.
     ]
-    
+
     gameLoop [
         [true] whileTrue: [
             | input |
@@ -267,71 +267,71 @@ Object subclass: DetectiveGame [
             (self handleCommand: input) ifTrue: [^self].
         ]
     ]
-    
+
     handleCommand: input [
         | words |
         words := input subStrings.
         words isEmpty ifTrue: [^false].
-        
+
         (words first = 'quit') ifTrue: [
             'Goodbye!' printNl.
             ^true
         ].
-        
+
         (words first = 'help') ifTrue: [
             self showHelp.
             ^false
         ].
-        
+
         (words first = 'move' and: [words size >= 2]) ifTrue: [
             self moveToRoom: (words at: 2).
             ^false
         ].
-        
+
         (words first = 'search') ifTrue: [
             self search.
             ^false
         ].
-        
+
         (words first = 'solve' and: [words size >= 2]) ifTrue: [
             self solve: (words at: 2).
             ^false
         ].
-        
+
         (words first = 'ask' and: [words size >= 2]) ifTrue: [
             self askPerson: (words at: 2).
             ^false
         ].
-        
+
         (words first = 'use' and: [words size >= 3]) ifTrue: [
             self use: (words at: 2) target: (words at: 3).
             ^false
         ].
-        
+
         (words first = 'inventory') ifTrue: [
             self showInventory.
             ^false
         ].
-        
+
         (words first = 'information') ifTrue: [
             self showInformation.
             ^false
         ].
-        
+
         (words first = 'accuse' and: [words size >= 2]) ifTrue: [
             self accuse: (words at: 2).
             ^false
         ].
-        
-        (words first = 'current' and: [words size >= 2] and: [(words at: 2) = 'location']) ifTrue: [
+
+        ((words first = 'current' and: [words size >= 2]) and: [ (words at: 2) = 'location']) ifTrue: [
             self currentLocation.
             ^false
         ].
-        
+
         'Unknown command. Type ''help'' for available commands.' printNl.
         ^false
     ]
-    
+
     moveToRoom: roomName [
         | targetRoom neighbors currentName lockedObjects |
         targetRoom := self roomFromName: roomName.
@@ -339,15 +339,15 @@ Object subclass: DetectiveGame [
             'Unknown room.' printNl.
             ^self
         ].
-        
+
         currentName := gameState currentRoom name.
         neighbors := GameData neighborsFor: gameState currentRoom.
-        
+
         (neighbors includes: roomName) ifFalse: [
             'You can''t go there from here.' printNl.
             ^self
         ].
-        
+
         lockedObjects := GameData lockedObjects.
         ((lockedObjects includesKey: roomName) and: [
             (gameState openedObjects includes: roomName) not
@@ -355,11 +355,11 @@ Object subclass: DetectiveGame [
             ('The door to ', roomName, ' is locked.') printNl.
             ^self
         ].
-        
+
         gameState currentRoom: targetRoom.
         self describeCurrentRoom.
     ]
-    
+
     roomFromName: name [
         name = 'Lobby' ifTrue: [^Room lobby].
         name = 'Hallway' ifTrue: [^Room hallway].
@@ -372,22 +372,22 @@ Object subclass: DetectiveGame [
         name = 'Office' ifTrue: [^Room office].
         ^nil
     ]
-    
+
     personFromName: name [
         name = 'Wilson' ifTrue: [^Person wilson].
         name = 'Livingston' ifTrue: [^Person livingston].
         name = 'Eleanor' ifTrue: [^Person eleanor].
         ^nil
     ]
-    
+
     describeCurrentRoom [
         | room roomName people |
         room := gameState currentRoom.
         roomName := room name.
-        
+
         ('', 'You are in: ', roomName) printNl.
         (GameData roomDescription: room) printNl.
-        
+
         people := GameData peopleInRoom: room.
         people do: [:personName |
             | person |
@@ -396,57 +396,58 @@ Object subclass: DetectiveGame [
                 (GameData describePerson: person) printNl.
             ]
         ].
-        
+
         ('From here you can go to: ', (GameData neighborsFor: room) printString) printNl.
     ]
-    
+
     search [
         | room hintsInRoom keysInRoom cluesInRoom newHints newKeys newClues puzzle message allCluesInRoom |
         room := gameState currentRoom.
-        
+
         hintsInRoom := GameData hintsFor: room.
         keysInRoom := gameState keyLocations at: room name ifAbsent: [#()].
-        
+
         allCluesInRoom := GameData cluesFor: room.
-        cluesInRoom := (gameState solvedPuzzles includes: room name) 
-            ifTrue: [allCluesInRoom] 
+        cluesInRoom := (gameState solvedPuzzles includes: room name)
+            ifTrue: [allCluesInRoom]
             ifFalse: [#()].
-        
+
         newHints := hintsInRoom reject: [:hint | gameState foundHints includes: hint].
         newKeys := keysInRoom reject: [:key | gameState foundKeys includes: key].
         newClues := cluesInRoom reject: [:clue | gameState foundClues includes: clue].
-        
+
         puzzle := GameData puzzleFor: room.
-        
+
         message := ''.
-        (newHints isEmpty and: [newKeys isEmpty] and: [newClues isEmpty] and: [puzzle isNil or: [gameState solvedPuzzles includes: room name]]) ifTrue: [
+        (((newHints isEmpty and: [newKeys isEmpty]) and: [newClues isEmpty]) and: [
+            puzzle isNil or: [gameState solvedPuzzles includes: room name]]) ifTrue: [
             'There''s nothing else interesting here.' printNl.
             ^self
         ].
-        
+
         newHints do: [:hint | ('Hint: ', hint) printNl].
         newKeys do: [:key | ('You found a key: ', key) printNl].
         newClues do: [:clue | ('You found a clue: ', clue) printNl].
-        
+
         (puzzle notNil and: [(gameState solvedPuzzles includes: room name) not]) ifTrue: [
             ('You discovered a puzzle: ', puzzle first) printNl.
         ].
-        
+
         gameState foundHints addAll: newHints.
         gameState foundKeys addAll: newKeys.
         gameState foundClues addAll: newClues.
     ]
-    
+
     solve: attempt [
         | room puzzle |
         room := gameState currentRoom.
         puzzle := GameData puzzleFor: room.
-        
+
         puzzle ifNil: [
             'There is no puzzle to solve here.' printNl.
             ^self
         ].
-        
+
         (attempt = puzzle second and: [(gameState solvedPuzzles includes: room name) not]) ifTrue: [
             gameState solvedPuzzles add: room name.
             'You solved the riddle! Now you can look for clues.' printNl.
@@ -454,7 +455,7 @@ Object subclass: DetectiveGame [
             'Wrong answer. Try again.' printNl.
         ]
     ]
-    
+
     askPerson: personName [
         | person people questions |
         person := self personFromName: personName.
@@ -462,22 +463,22 @@ Object subclass: DetectiveGame [
             'Unknown person.' printNl.
             ^self
         ].
-        
+
         people := GameData peopleInRoom: gameState currentRoom.
         (people includes: personName) ifFalse: [
             'There is no such person here.' printNl.
             ^self
         ].
-        
+
         questions := GameData questionsFor: person.
         questions isEmpty ifTrue: [
             'You don''t have questions to ask.' printNl.
             ^self
         ].
-        
+
         self askQuestions: person questions: questions.
     ]
-    
+
     askQuestions: person questions: qaList [
         | availableQuestions |
         availableQuestions := qaList reject: [:qa |
@@ -485,12 +486,12 @@ Object subclass: DetectiveGame [
                 (asked first = person name) and: [asked second = qa first]
             ]
         ].
-        
+
         availableQuestions isEmpty ifTrue: [
             'No more questions.' printNl.
             ^self
         ].
-        
+
         [availableQuestions notEmpty] whileTrue: [
             | input choice |
             '' printNl.
@@ -500,68 +501,68 @@ Object subclass: DetectiveGame [
             ].
             'Enter the number of the question you want to ask (or 0 to stop):' printNl.
             '> ' display.
-            
+
             input := stdin nextLine.
             input ifNil: [^self].
-            
+
             choice := input asInteger.
             choice = 0 ifTrue: [
                 'You ended the conversation.' printNl.
                 ^self
             ].
-            
+
             (choice >= 1 and: [choice <= availableQuestions size]) ifTrue: [
                 | qa question answer |
                 qa := availableQuestions at: choice.
                 question := qa first.
                 answer := qa second.
-                
+
                 ('', 'Answer: ', answer) printNl.
-                
+
                 gameState askedQuestions add: {person name. question}.
                 gameState questionNotes add: ('Asked ', person name, ' about: ', question).
-                
+
                 availableQuestions := availableQuestions copyWithout: qa.
             ] ifFalse: [
                 'Invalid choice.' printNl.
             ]
         ]
     ]
-    
+
     use: key target: targetName [
         | lockedObjects objectLocations targetLocation |
         (gameState foundKeys includes: key) ifFalse: [
             'You don''t have such an item.' printNl.
             ^self
         ].
-        
+
         lockedObjects := GameData lockedObjects.
         (lockedObjects includesKey: targetName) ifFalse: [
             'This item cannot be used here.' printNl.
             ^self
         ].
-        
+
         ((lockedObjects at: targetName) = key) ifFalse: [
             'This key doesn''t fit here.' printNl.
             ^self
         ].
-        
+
         (gameState openedObjects includes: targetName) ifTrue: [
             'This is already open.' printNl.
             ^self
         ].
-        
+
         objectLocations := GameData objectLocations.
         targetLocation := objectLocations at: targetName ifAbsent: [''].
         (targetLocation = gameState currentRoom name) ifFalse: [
             'The target is not in this room.' printNl.
             ^self
         ].
-        
+
         gameState openedObjects add: targetName.
         ('You used ', key, ' and opened ', targetName, '.') printNl.
     ]
-    
+
     showInventory [
         | keys clues items |
         keys := gameState foundKeys.
@@ -569,7 +570,7 @@ Object subclass: DetectiveGame [
         items := OrderedCollection new.
         items addAll: keys.
         items addAll: clues.
-        
+
         items isEmpty ifTrue: [
             'You have no items.' printNl.
         ] ifFalse: [
@@ -577,7 +578,7 @@ Object subclass: DetectiveGame [
             items do: [:item | ('- ', item) printNl].
         ]
     ]
-    
+
     showInformation [
         'You know that:' printNl.
         '- Eleanor is Blackwood''s subordinate' printNl.
@@ -585,11 +586,11 @@ Object subclass: DetectiveGame [
         gameState foundClues do: [:clue | ('- ', clue) printNl].
         gameState questionNotes do: [:note | ('- ', note) printNl].
     ]
-    
+
     accuse: suspect [
         | suspectLower |
         suspectLower := suspect asLowercase.
-        
+
         (suspectLower = 'wilson' and: [
             (gameState foundClues includes: 'Blackwood''s body with a bullet next to a gun.') and: [
                 gameState foundClues includes: 'A cabinet full of money and hotel documents.'
@@ -603,16 +604,16 @@ Object subclass: DetectiveGame [
             'You don''t have enough evidence or you chose the wrong suspect.' printNl.
         ]
     ]
-    
+
     currentLocation [
         | room exits people |
         room := gameState currentRoom.
         exits := GameData neighborsFor: room.
         people := GameData peopleInRoom: room.
-        
+
         ('Current location: ', room name) printNl.
         (GameData roomDescription: room) printNl.
-        
+
         people notEmpty ifTrue: [
             '' printNl.
             'People here:' printNl.
@@ -624,10 +625,10 @@ Object subclass: DetectiveGame [
                 ]
             ].
         ].
-        
+
         ('', 'Exits: ', exits printString) printNl.
     ]
-    
+
     showHelp [
         'Available commands:' printNl.
         '  move <Room>         - Move to another room' printNl.
